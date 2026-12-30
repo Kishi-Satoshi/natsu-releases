@@ -1,0 +1,52 @@
+# 作り終えた NaTsu の1つの版を、このリポジトリのリリースに置く。
+#
+# 手で始める（Actions → publish → Run workflow。main で）。環境 dist の承認の一押しの後にだけ動く。
+# 作る側を読む鍵（SOURCE_READ_TOKEN。読むだけ）は環境 dist にだけ置く。ここへの書き込みは、その場で出て消える github.token で行う。
+# 記録はだれでも読めるので、出すのは札とファイルの名前・大きさ・SHA-256・結果だけ。作った物を artifact に残さない。
+name: publish
+run-name: ${{ inputs.publish && '公開' || '下書き' }} ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版（例: 1.0.0）'
+        required: true
+        type: string
+      run_id:
+        description: '配る物を作った作業の番号'
+        required: true
+        type: string
+      publish:
+        description: '公開する（外すと、下書きまで）'
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: dist
+    timeout-minutes: 30
+    permissions:
+      contents: write # 下書き・資産・公開
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: 照らしてから置く
+        env:
+          VERSION: ${{ inputs.version }}
+          RUN_ID: ${{ inputs.run_id }}
+          PUBLISH: ${{ inputs.publish }}
+          SOURCE_READ_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/publish.mjs
